@@ -148,8 +148,8 @@
     <script src="js/firebase-config.js"></script>
     <script src="js/common.js"></script>
     <script>
-        const { ref, readState, parseList, uniq, toast, playSound, pickRandom, sleep, clamp, cleanName, toArray } = MAKYS;
-        const D = MAKYS.DEFAULTS;
+        const { ref, readState, parseList, uniq, toast, playSound, pickRandom, sleep, clamp, cleanName, toArray } = YS60;
+        const D = YS60.DEFAULTS;
 
         const el = {
             stage: document.getElementById('stage'),
@@ -173,9 +173,9 @@
         let busy = false;
         let editTimer = null;
 
-        MAKYS.bindMuteButton(document.getElementById('muteBtn'));
-        MAKYS.bindMuteButton(document.getElementById('slotMuteBtn'));
-        MAKYS.watchConnection();
+        YS60.bindMuteButton(document.getElementById('muteBtn'));
+        YS60.bindMuteButton(document.getElementById('slotMuteBtn'));
+        YS60.watchConnection();
 
         // Keep state in sync with Firebase (other devices may draw or edit too)
         ref().on('value', (snap) => {
@@ -209,7 +209,7 @@
             clearTimeout(editTimer);
             editTimer = setTimeout(() => {
                 pool = parseList(el.input.value);
-                MAKYS.save(ref().update({ items: pool.length ? pool : null }));
+                YS60.save(ref().update({ items: pool.length ? pool : null }));
                 updateCounts();
             }, 500);
         });
@@ -351,7 +351,7 @@
 
         // ---------- Fullscreen ----------
         document.getElementById('fullscreenBtn').addEventListener('click', () => {
-            MAKYS.toggleFullscreen(el.stage);
+            YS60.toggleFullscreen(el.stage);
         });
 
         // ---------- History ----------
@@ -374,7 +374,7 @@
                 return;
             }
             const rows = [['Draw Number', 'Results'], ...history.map((r, i) => [`Draw ${i + 1}`, r])];
-            MAKYS.downloadCSV('draw_results.csv', rows);
+            YS60.downloadCSV('draw_results.csv', rows);
         });
 
         document.getElementById('clearHistoryBtn').addEventListener('click', async () => {

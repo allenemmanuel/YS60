@@ -110,7 +110,7 @@
     <script src="js/firebase-config.js"></script>
     <script src="js/common.js"></script>
     <script>
-        const { ref, readState, cleanName, toArray, uniq } = MAKYS;
+        const { ref, readState, cleanName, toArray, uniq } = YS60;
 
         let pool = [];     // scanned and still in the draw
         let drawn = [];    // scanned and already drawn as winners
@@ -119,7 +119,7 @@
         let msgTimer = null;
 
         // ---------- Theme ----------
-        const themeKey = 'makys.theme';
+        const themeKey = 'ys60.theme';
         function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); }
         const savedTheme = localStorage.getItem(themeKey);
         applyTheme(savedTheme || 'dark');
@@ -129,7 +129,7 @@
             localStorage.setItem(themeKey, next);
         });
 
-        MAKYS.watchConnection();
+        YS60.watchConnection();
 
         // ---------- Live list ----------
         ref().on('value', (snap) => {

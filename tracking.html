@@ -72,20 +72,20 @@
     <script src="js/firebase-config.js"></script>
     <script src="js/common.js"></script>
     <script>
-        const { ref, readState, toast } = MAKYS;
+        const { ref, readState, toast } = YS60;
         const loadingEl = document.getElementById('loadingMsg');
         const boxEl = document.getElementById('resultBox');
         let prizes = [];
         let winners = [];   // flattened winners in draw order, index = prize index
         let loaded = false;
 
-        MAKYS.watchConnection();
+        YS60.watchConnection();
 
         // Live listener, so results appear as soon as the draw updates them
         ref().on('value', (snap) => {
             const state = readState(snap.val());
             prizes = state.prizes;
-            winners = MAKYS.flattenWinners(state.history);
+            winners = YS60.flattenWinners(state.history);
             loaded = true;
             loadingEl.hidden = true;
         }, () => {
@@ -94,7 +94,7 @@
         });
 
         function counterFor(prizeNum) {
-            const range = MAKYS.COUNTER_RANGES.find(r => prizeNum >= r.from && prizeNum <= r.to);
+            const range = YS60.COUNTER_RANGES.find(r => prizeNum >= r.from && prizeNum <= r.to);
             return range ? range.counter : null;
         }
 

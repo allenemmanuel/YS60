@@ -2,18 +2,18 @@
 (function () {
     'use strict';
 
-    const MAKYS = (window.MAKYS = window.MAKYS || {});
+    const YS60 = (window.YS60 = window.YS60 || {});
 
     // ---------- App constants ----------
-    MAKYS.TOTAL_SLOTS = 300;          // prize slots / ticket grid size
-    MAKYS.SLOTS_PER_PAGE = 25;        // prize display page size
-    MAKYS.DEFAULTS = {
+    YS60.TOTAL_SLOTS = 300;          // prize slots / ticket grid size
+    YS60.SLOTS_PER_PAGE = 25;        // prize display page size
+    YS60.DEFAULTS = {
         slotSeconds: 5, slotMin: 3, slotMax: 15,
         cardFontSize: 71,
         winnerFontSize: 32, prizeNameFontSize: 14
     };
     // Lucky-number counter to claim the prize at, by prize number (inclusive ranges).
-    MAKYS.COUNTER_RANGES = [
+    YS60.COUNTER_RANGES = [
         { from: 1, to: 50, counter: 1 },
         { from: 51, to: 100, counter: 2 },
         { from: 101, to: 150, counter: 3 },
@@ -21,17 +21,17 @@
     ];
 
     // ---------- Firebase ----------
-    firebase.initializeApp(window.MAKYS_FIREBASE_CONFIG);
-    MAKYS.db = firebase.database();
+    firebase.initializeApp(window.YS60_FIREBASE_CONFIG);
+    YS60.db = firebase.database();
 
     // Ref to drawResults, or to drawResults/<path>.
-    MAKYS.ref = function (path) {
-        return MAKYS.db.ref(path ? 'drawResults/' + path : 'drawResults');
+    YS60.ref = function (path) {
+        return YS60.db.ref(path ? 'drawResults/' + path : 'drawResults');
     };
 
     // Firebase stores arrays as objects when keys are sparse, and drops empty arrays entirely.
     // This turns any of those shapes into a plain array.
-    MAKYS.toArray = function (val) {
+    YS60.toArray = function (val) {
         if (val == null) return [];
         if (Array.isArray(val)) return val.filter(function (x) { return x != null; });
         if (typeof val !== 'object') return [];
@@ -42,58 +42,58 @@
     };
 
     // Old data sometimes stored items as {data: "..."} objects. Turn anything into a trimmed string.
-    MAKYS.cleanName = function (item) {
+    YS60.cleanName = function (item) {
         if (item == null) return '';
         if (typeof item === 'object' && item.data != null) return String(item.data).trim();
         return String(item).trim();
     };
 
-    MAKYS.uniq = function (arr) {
+    YS60.uniq = function (arr) {
         return Array.from(new Set(arr));
     };
 
     // Splits pasted text on commas, pipes or new lines.
-    MAKYS.parseList = function (text) {
-        return MAKYS.uniq(
+    YS60.parseList = function (text) {
+        return YS60.uniq(
             String(text || '').split(/[,|\n]+/).map(function (s) { return s.trim(); }).filter(Boolean)
         );
     };
 
     // Shared ticket view: pool = not yet drawn, drawn = already won.
-    MAKYS.readState = function (data) {
+    YS60.readState = function (data) {
         data = data || {};
         return {
-            pool: MAKYS.uniq(MAKYS.toArray(data.items).map(MAKYS.cleanName).filter(Boolean)),
-            drawn: MAKYS.uniq(MAKYS.toArray(data.drawnItems).map(MAKYS.cleanName).filter(Boolean)),
-            history: MAKYS.toArray(data.allResults).map(String),
-            prizes: MAKYS.toArray(data.prizes).map(function (p) { return String(p || '').trim(); }),
+            pool: YS60.uniq(YS60.toArray(data.items).map(YS60.cleanName).filter(Boolean)),
+            drawn: YS60.uniq(YS60.toArray(data.drawnItems).map(YS60.cleanName).filter(Boolean)),
+            history: YS60.toArray(data.allResults).map(String),
+            prizes: YS60.toArray(data.prizes).map(function (p) { return String(p || '').trim(); }),
             displaySettings: data.displaySettings || {}
         };
     };
 
     // Flatten draw history ("a, b" per draw) into a single winners list in draw order.
-    MAKYS.flattenWinners = function (history) {
+    YS60.flattenWinners = function (history) {
         return history.flatMap(function (r) {
             return String(r).split(/,\s*/).map(function (w) { return w.trim(); }).filter(Boolean);
         });
     };
 
     // ---------- Sound (mute is shared across all pages) ----------
-    const MUTE_KEY = 'makys.muted';
-    MAKYS.isMuted = function () { return localStorage.getItem(MUTE_KEY) === '1'; };
-    MAKYS.setMuted = function (muted) {
+    const MUTE_KEY = 'ys60.muted';
+    YS60.isMuted = function () { return localStorage.getItem(MUTE_KEY) === '1'; };
+    YS60.setMuted = function (muted) {
         localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
-        document.dispatchEvent(new CustomEvent('makys:mute', { detail: { muted: muted } }));
+        document.dispatchEvent(new CustomEvent('ys60:mute', { detail: { muted: muted } }));
     };
-    MAKYS.toggleMuted = function () {
-        MAKYS.setMuted(!MAKYS.isMuted());
-        return MAKYS.isMuted();
+    YS60.toggleMuted = function () {
+        YS60.setMuted(!YS60.isMuted());
+        return YS60.isMuted();
     };
     // Returns the Audio object so the caller can pause it. Does not play when muted.
-    MAKYS.playSound = function (src, opts) {
+    YS60.playSound = function (src, opts) {
         const audio = new Audio(src);
         audio.loop = !!(opts && opts.loop);
-        if (!MAKYS.isMuted()) {
+        if (!YS60.isMuted()) {
             audio.play().catch(function (e) { console.warn('Audio blocked:', e); });
         }
         return audio;
@@ -101,7 +101,7 @@
 
     // ---------- Notifications ----------
     // kind: 'info' | 'success' | 'error'. Uses a live region, so screen readers announce it.
-    MAKYS.toast = function (message, kind) {
+    YS60.toast = function (message, kind) {
         let region = document.getElementById('toast-region');
         if (!region) {
             region = document.createElement('div');
@@ -120,10 +120,10 @@
     };
 
     // Shows a banner when this device loses its connection to Firebase.
-    MAKYS.watchConnection = function () {
+    YS60.watchConnection = function () {
         let banner = null;
         let timer = null;
-        MAKYS.db.ref('.info/connected').on('value', function (snap) {
+        YS60.db.ref('.info/connected').on('value', function (snap) {
             clearTimeout(timer);
             if (snap.val() === true) {
                 if (banner) { banner.remove(); banner = null; }
@@ -142,19 +142,19 @@
     };
 
     // Writes that fail should tell the user instead of failing silently.
-    MAKYS.save = function (promise, okMessage) {
+    YS60.save = function (promise, okMessage) {
         return promise.then(function () {
-            if (okMessage) MAKYS.toast(okMessage, 'success');
+            if (okMessage) YS60.toast(okMessage, 'success');
             return true;
         }).catch(function (err) {
             console.error(err);
-            MAKYS.toast("Couldn't save: " + (err.message || 'check your connection'), 'error');
+            YS60.toast("Couldn't save: " + (err.message || 'check your connection'), 'error');
             return false;
         });
     };
 
     // ---------- Misc ----------
-    MAKYS.toggleFullscreen = function (el) {
+    YS60.toggleFullscreen = function (el) {
         if (!document.fullscreenElement) {
             (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el);
         } else {
@@ -162,12 +162,12 @@
         }
     };
 
-    MAKYS.csvEscape = function (value) {
+    YS60.csvEscape = function (value) {
         return '"' + String(value).replace(/"/g, '""') + '"';
     };
 
-    MAKYS.downloadCSV = function (filename, rows) {
-        const csv = rows.map(function (row) { return row.map(MAKYS.csvEscape).join(','); }).join('\r\n');
+    YS60.downloadCSV = function (filename, rows) {
+        const csv = rows.map(function (row) { return row.map(YS60.csvEscape).join(','); }).join('\r\n');
         const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -179,11 +179,11 @@
         setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     };
 
-    MAKYS.sleep = function (ms) {
+    YS60.sleep = function (ms) {
         return new Promise(function (resolve) { setTimeout(resolve, Math.max(0, ms)); });
     };
 
-    MAKYS.pickRandom = function (arr, count) {
+    YS60.pickRandom = function (arr, count) {
         // Fisher-Yates shuffle using crypto randomness, then take the first `count`.
         const copy = arr.slice();
         const rand = new Uint32Array(copy.length);
@@ -195,22 +195,22 @@
         return copy.slice(0, count);
     };
 
-    MAKYS.clamp = function (n, min, max, fallback) {
+    YS60.clamp = function (n, min, max, fallback) {
         const v = parseInt(n, 10);
         if (Number.isNaN(v)) return fallback;
         return Math.min(max, Math.max(min, v));
     };
 
     // Keeps the page-level mute button text and aria state in sync.
-    MAKYS.bindMuteButton = function (button) {
+    YS60.bindMuteButton = function (button) {
         function paint(muted) {
             button.setAttribute('aria-pressed', String(muted));
             button.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
             button.title = muted ? 'Sound off (click to turn on)' : 'Sound on (click to mute)';
             button.innerHTML = '<i class="fas ' + (muted ? 'fa-volume-xmark' : 'fa-volume-high') + '" aria-hidden="true"></i>';
         }
-        paint(MAKYS.isMuted());
-        button.addEventListener('click', function () { MAKYS.toggleMuted(); });
-        document.addEventListener('makys:mute', function (e) { paint(e.detail.muted); });
+        paint(YS60.isMuted());
+        button.addEventListener('click', function () { YS60.toggleMuted(); });
+        document.addEventListener('ys60:mute', function (e) { paint(e.detail.muted); });
     };
 })();

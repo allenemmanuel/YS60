@@ -77,10 +77,10 @@
     <script src="data/default-prizes.js"></script>
     <script src="js/common.js"></script>
     <script>
-        const { ref, readState, toast, uniq } = MAKYS;
-        const D = MAKYS.DEFAULTS;
-        const PAGE = MAKYS.SLOTS_PER_PAGE;
-        const PAGES = MAKYS.TOTAL_SLOTS / PAGE;
+        const { ref, readState, toast, uniq } = YS60;
+        const D = YS60.DEFAULTS;
+        const PAGE = YS60.SLOTS_PER_PAGE;
+        const PAGES = YS60.TOTAL_SLOTS / PAGE;
 
         const gridEl = document.getElementById('grid');
         let page = 0;
@@ -117,19 +117,19 @@
         function applyPrizes() {
             prizes = savedPrizes && savedPrizes.some(Boolean)
                 ? savedPrizes
-                : (window.MAKYS_DEFAULT_PRIZES || []);
+                : (window.YS60_DEFAULT_PRIZES || []);
             render();
         }
 
-        MAKYS.watchConnection();
+        YS60.watchConnection();
 
         ref('prizes').on('value', (snap) => {
-            savedPrizes = MAKYS.toArray(snap.val()).map(p => String(p || '').trim());
+            savedPrizes = YS60.toArray(snap.val()).map(p => String(p || '').trim());
             applyPrizes();
         });
 
         ref('allResults').on('value', (snap) => {
-            winners = MAKYS.flattenWinners(MAKYS.toArray(snap.val()).map(String));
+            winners = YS60.flattenWinners(YS60.toArray(snap.val()).map(String));
             render();
         });
 
@@ -150,7 +150,7 @@
             if (e.key === 'ArrowRight') go(1);
         });
 
-        document.getElementById('fsBtn').addEventListener('click', () => MAKYS.toggleFullscreen(document.documentElement));
+        document.getElementById('fsBtn').addEventListener('click', () => YS60.toggleFullscreen(document.documentElement));
 
         // Clear history, restoring every winner to the pool
         document.getElementById('clearBtn').addEventListener('click', async () => {
@@ -160,7 +160,7 @@
                     data = data || {};
                     return {
                         ...data,
-                        items: uniq([...MAKYS.toArray(data.items), ...MAKYS.toArray(data.drawnItems)]),
+                        items: uniq([...YS60.toArray(data.items), ...YS60.toArray(data.drawnItems)]),
                         drawnItems: null,
                         allResults: null
                     };

@@ -1,6 +1,6 @@
 // Firebase project settings. This is the ONLY place the config lives.
 // Change keys or project here and every page picks it up.
-window.MAKYS_FIREBASE_CONFIG = {
+window.YS60_FIREBASE_CONFIG = {
     apiKey: "AIzaSyCEJbD5Md0ZX2ADT4nViQNxKn3t5d18ttA",
     authDomain: "ys60-d283a.firebaseapp.com",
     databaseURL: "https://ys60-d283a-default-rtdb.firebaseio.com",

@@ -1,5 +1,5 @@
 // Default prize names (from the original displayPrize.html). Used by Prize Configuration > Load Defaults.
-window.MAKYS_DEFAULT_PRIZES = [
+window.YS60_DEFAULT_PRIZES = [
  "FC Abdominal Wheel Roller",
  "JH Iron board",
  "TEFAL Food Steamer",

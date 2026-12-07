@@ -57,12 +57,12 @@
     <script src="js/firebase-config.js"></script>
     <script src="js/common.js"></script>
     <script>
-        const { ref, readState } = MAKYS;
+        const { ref, readState } = YS60;
         const gridEl = document.getElementById('grid');
         const totalEl = document.getElementById('totalCount');
         const emptyEl = document.getElementById('emptyState');
 
-        MAKYS.watchConnection();
+        YS60.watchConnection();
 
         ref().on('value', (snap) => {
             const { pool, drawn } = readState(snap.val());

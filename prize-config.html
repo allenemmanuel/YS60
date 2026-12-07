@@ -69,12 +69,12 @@
     <script src="data/default-prizes.js"></script>
     <script src="js/common.js"></script>
     <script>
-        const { ref, toast, clamp } = MAKYS;
-        const D = MAKYS.DEFAULTS;
+        const { ref, toast, clamp } = YS60;
+        const D = YS60.DEFAULTS;
         const statusEl = document.getElementById('status');
         const winnerEl = document.getElementById('winnerFontSize');
         const prizeSizeEl = document.getElementById('prizeNameFontSize');
-        const N = MAKYS.TOTAL_SLOTS;
+        const N = YS60.TOTAL_SLOTS;
 
         const inputs = [];
         const grid = document.getElementById('prizeGrid');
@@ -95,12 +95,12 @@
         inputs.forEach(inp => inp.addEventListener('input', () => markDirty(true)));
         [winnerEl, prizeSizeEl].forEach(el => el.addEventListener('input', () => markDirty(true)));
 
-        MAKYS.watchConnection();
+        YS60.watchConnection();
 
         // Live updates from other devices. Don't overwrite a box someone is typing in.
         ref('prizes').on('value', (snap) => {
             if (dirty) return; // keep unsaved edits safe
-            const prizes = MAKYS.toArray(snap.val());
+            const prizes = YS60.toArray(snap.val());
             inputs.forEach((inp, i) => {
                 if (document.activeElement !== inp) inp.value = prizes[i] || '';
             });
@@ -114,7 +114,7 @@
         });
 
         document.getElementById('defaultsBtn').addEventListener('click', () => {
-            const defaults = window.MAKYS_DEFAULT_PRIZES || [];
+            const defaults = window.YS60_DEFAULT_PRIZES || [];
             inputs.forEach((inp, i) => { inp.value = defaults[i] || ''; });
             markDirty(true);
             toast(`Loaded ${Math.min(defaults.length, N)} default names. Click Save to keep them.`, 'info');
