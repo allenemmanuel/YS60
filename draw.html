@@ -55,6 +55,26 @@
         .slot-overlay[hidden] { display: none; }
         .slot-overlay h2 { color: #fff; font-size: clamp(1.6rem, 4vw, 2.6rem); }
         .slot-overlay .mute-corner { position: absolute; top: 14px; right: 14px; }
+        /* Fortune wheel overlay (three.js template, see templates/fortune-wheel.js) */
+        .wheel-overlay {
+            position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: clamp(8px, 2vh, 18px); padding: 16px;
+            background: var(--stage-bg); background-size: 400% 400%; animation: gradientBG 15s ease infinite;
+        }
+        .wheel-overlay[hidden] { display: none; }
+        .wheel-overlay h2 { color: #fff; font-size: clamp(1.4rem, 3.5vw, 2.4rem); margin: 0; }
+        .wheel-overlay .mute-corner { position: absolute; top: 14px; right: 14px; }
+        .wheel-host { position: relative; width: min(92vw, 70vh); aspect-ratio: 1; max-height: 68vh; }
+        .wheel-host canvas { display: block; width: 100%; height: 100%; }
+        .wheel-caption {
+            margin: 0; min-height: 1.4em; max-width: 90vw; text-align: center; word-break: break-word;
+            color: var(--accent); font-size: clamp(1.4rem, 4vw, 2.6rem); font-weight: 700;
+            opacity: 0; transition: opacity 0.6s;
+        }
+        .wheel-caption.show { opacity: 1; text-shadow: 0 0 18px rgba(201, 162, 39, 0.6); }
+        .wheel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+        .wheel-overlay:fullscreen { background: var(--stage-bg); }
+
         .reels {
             display: flex; gap: clamp(10px, 2vw, 24px); padding: 28px 32px; border-radius: 20px;
             background: rgba(255,255,255,0.12); border: 4px solid #fff;
@@ -124,6 +144,14 @@
                     <label class="field-label" for="fontSizeInput">Card font size (px)</label>
                     <input type="number" class="field" id="fontSizeInput" min="10" value="71">
                 </div>
+                <div>
+                    <label class="field-label" for="templateSelect">Draw style</label>
+                    <select class="field" id="templateSelect">
+                        <option value="slot">Slot machine</option>
+                        <option value="wheel">Fortune wheel (3D)</option>
+                        <option value="drum">Gold drum (3D)</option>
+                    </select>
+                </div>
             </div>
 
             <h3 style="color: antiquewhite; margin-top: 28px;">Previous Draws</h3>
@@ -143,10 +171,56 @@
         <button class="btn btn-icon btn-ghost mute-corner" id="slotMuteBtn" type="button" aria-pressed="false" aria-label="Mute sound"></button>
     </div>
 
+    <!-- Fortune wheel overlay -->
+    <div class="wheel-overlay" id="wheelOverlay" role="dialog" aria-modal="true" aria-labelledby="wheelTitle" hidden>
+        <h2 id="wheelTitle" tabindex="-1">Spinning…</h2>
+        <div class="wheel-host" id="wheelStage" aria-hidden="true"></div>
+        <div class="wheel-host" id="drumStage" aria-hidden="true" hidden></div>
+        <p class="wheel-caption" id="wheelCaption" aria-live="polite"></p>
+        <div class="wheel-actions">
+            <button class="btn btn-ghost" id="wheelFsBtn" type="button"><i class="fas fa-expand" aria-hidden="true"></i> Full screen</button>
+            <button class="btn btn-secondary" id="wheelCloseBtn" type="button" hidden>Close</button>
+        </div>
+        <button class="btn btn-icon btn-ghost mute-corner" id="wheelMuteBtn" type="button" aria-pressed="false" aria-label="Mute sound"></button>
+    </div>
+
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
     <script src="js/firebase-config.js"></script>
     <script src="js/common.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"
+        }
+    }
+    </script>
+    <!-- Each 3D style is its own module, so one failing to load does not stop the other.
+         If a style cannot load (no internet, or the page opened from disk), the draw falls back to the slot machine. -->
+    <script type="module">
+        import { createFortuneWheel } from './templates/fortune-wheel.js';
+        try {
+            const host = document.getElementById('wheelStage');
+            window.YS60_TEMPLATES = window.YS60_TEMPLATES || {};
+            window.YS60_TEMPLATES.wheel = {
+                host,
+                engine: createFortuneWheel({ host, caption: document.getElementById('wheelCaption') })
+            };
+        } catch (err) {
+            console.error('Fortune wheel is not available', err);
+        }
+    </script>
+    <script type="module">
+        import { createGoldDrum } from './templates/gold-drum.js';
+        try {
+            const host = document.getElementById('drumStage');
+            window.YS60_TEMPLATES = window.YS60_TEMPLATES || {};
+            window.YS60_TEMPLATES.drum = { host, engine: createGoldDrum({ host }) };
+        } catch (err) {
+            console.error('Gold drum is not available', err);
+        }
+    </script>
     <script>
         const { ref, readState, parseList, uniq, toast, playSound, pickRandom, sleep, clamp, cleanName, toArray } = YS60;
         const D = YS60.DEFAULTS;
@@ -164,8 +238,23 @@
             history: document.getElementById('history'),
             overlay: document.getElementById('slotOverlay'),
             reels: document.getElementById('reels'),
-            slotTitle: document.getElementById('slotTitle')
+            slotTitle: document.getElementById('slotTitle'),
+            template: document.getElementById('templateSelect'),
+            wheelOverlay: document.getElementById('wheelOverlay'),
+            wheelTitle: document.getElementById('wheelTitle'),
+            wheelCaption: document.getElementById('wheelCaption'),
+            wheelClose: document.getElementById('wheelCloseBtn')
         };
+
+        // Remember the chosen draw style on this device
+        const TEMPLATE_KEY = 'ys60.template';
+        try {
+            const saved = localStorage.getItem(TEMPLATE_KEY);
+            el.template.value = ['wheel', 'drum'].includes(saved) ? saved : 'slot';
+        } catch (e) {}
+        el.template.addEventListener('change', () => {
+            try { localStorage.setItem(TEMPLATE_KEY, el.template.value); } catch (e) {}
+        });
 
         let pool = [];          // names still in the draw
         let drawn = [];        // names already won
@@ -175,6 +264,7 @@
 
         YS60.bindMuteButton(document.getElementById('muteBtn'));
         YS60.bindMuteButton(document.getElementById('slotMuteBtn'));
+        YS60.bindMuteButton(document.getElementById('wheelMuteBtn'));
         YS60.watchConnection();
 
         // Keep state in sync with Firebase (other devices may draw or edit too)
@@ -239,7 +329,13 @@
             const seconds = clamp(el.slotSeconds.value, D.slotMin, D.slotMax, D.slotSeconds);
             const spinEnd = Date.now() + seconds * 1000;
 
-            openSlot(seconds);
+            // A 3D style if chosen and available; otherwise the slot machine
+            const tpl = selected3D();
+            let use3D = !!tpl && open3D(tpl);
+            if (!use3D) {
+                if (tpl) toast('That draw style is not available here. Using the slot machine.', 'error');
+                openSlot(seconds);
+            }
             const spinSound = playSound('assets/slot-machine.mp3', { loop: true });
 
             let winners = [];
@@ -264,16 +360,30 @@
                 console.error(err);
             }
 
-            // Let the slot animation finish before revealing
+            // Let the animation run for the chosen time before revealing
             await sleep(spinEnd - Date.now());
+            if (use3D) await active3D.stop(); // slow down and land
             spinSound.pause();
             spinSound.currentTime = 0;
-            closeSlot();
 
-            if (committed) {
-                showWinners(winners);
+            if (use3D) {
+                if (committed) {
+                    el.wheelTitle.textContent = 'Winner!';
+                    active3D.reveal(winners.join(', '));
+                    el.wheelClose.hidden = false;
+                    el.wheelClose.focus();
+                    showWinners(winners);
+                } else {
+                    close3D();
+                    toast("The draw couldn't be saved. Check the connection and try again.", 'error');
+                }
             } else {
-                toast("The draw couldn't be saved. Check the connection and try again.", 'error');
+                closeSlot();
+                if (committed) {
+                    showWinners(winners);
+                } else {
+                    toast("The draw couldn't be saved. Check the connection and try again.", 'error');
+                }
             }
             busy = false;
             el.drawBtn.disabled = false;
@@ -349,9 +459,57 @@
             if (lastFocus && lastFocus.focus) lastFocus.focus();
         }
 
+        // ---------- 3D draw styles (fortune wheel, gold drum) share one overlay ----------
+        let active3D = null; // the engine currently shown
+
+        function selected3D() {
+            if (el.template.value === 'slot') return null;
+            return (window.YS60_TEMPLATES || {})[el.template.value] || null;
+        }
+
+        function open3D(tpl) {
+            lastFocus = document.activeElement;
+            document.querySelectorAll('.wheel-host').forEach((h) => { h.hidden = h !== tpl.host; });
+            el.wheelTitle.textContent = 'Spinning…';
+            el.wheelCaption.textContent = '';
+            el.wheelCaption.classList.remove('show');
+            el.wheelClose.hidden = true;
+            el.wheelOverlay.hidden = false;
+            if (!tpl.engine.start()) {
+                el.wheelOverlay.hidden = true;
+                return false;
+            }
+            active3D = tpl.engine;
+            el.wheelTitle.focus();
+            return true;
+        }
+
+        function close3D() {
+            el.wheelOverlay.hidden = true;
+            if (active3D) active3D.reset();
+            active3D = null;
+            if (lastFocus && lastFocus.focus) lastFocus.focus();
+        }
+
+        el.wheelClose.addEventListener('click', close3D);
+        document.getElementById('wheelFsBtn').addEventListener('click', () => {
+            YS60.toggleFullscreen(el.wheelOverlay);
+        });
+
         // ---------- Fullscreen ----------
         document.getElementById('fullscreenBtn').addEventListener('click', () => {
             YS60.toggleFullscreen(el.stage);
+        });
+
+        // F = full screen for whatever is showing (the wheel while it is open, otherwise the draw page)
+        document.addEventListener('keydown', (e) => {
+            const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+            if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.key === 'f' || e.key === 'F') {
+                YS60.toggleFullscreen(el.wheelOverlay.hidden ? el.stage : el.wheelOverlay);
+            } else if (e.key === 'Escape' && !el.wheelClose.hidden) {
+                close3D();
+            }
         });
 
         // ---------- History ----------
