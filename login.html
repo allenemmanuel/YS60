@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Login - Yayasan Sabah 60 Tahun</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+        .login-box {
+            max-width: 360px; width: 100%; background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 32px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+        .login-box h1 { font-size: 1.5rem; text-align: center; }
+        .login-box p.lead { color: rgba(255,255,255,0.7); font-size: 0.9rem; text-align: center; margin-bottom: 24px; }
+        .login-box .btn { width: 100%; margin: 20px 0 0; padding: 14px; font-size: 1rem; }
+        .error { color: var(--danger); font-size: 0.9rem; margin-top: 12px; text-align: center; min-height: 1.3em; }
+    </style>
+</head>
+<body>
+    <main class="login-box">
+        <h1>Staff Access</h1>
+        <p class="lead">Enter the staff password to continue.</p>
+        <form id="loginForm" novalidate>
+            <label class="field-label" for="staffPassword">Password</label>
+            <input type="password" id="staffPassword" class="field" autocomplete="current-password" autofocus aria-describedby="loginError">
+            <button type="submit" class="btn">Log in</button>
+            <p class="error" id="loginError" role="alert"></p>
+        </form>
+    </main>
+    <script>
+        (function () {
+            // Staff password. Same as the original app. This lives in the page source, so it is
+            // a convenience lock only; see js/guard.js for the note.
+            const STAFF_PASSWORD = 'malam';
+            const form = document.getElementById('loginForm');
+            const input = document.getElementById('staffPassword');
+            const err = document.getElementById('loginError');
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                if (input.value === STAFF_PASSWORD) {
+                    sessionStorage.setItem('staffAuth', '1');
+                    location.href = 'index.html';
+                } else {
+                    err.textContent = 'Incorrect password.';
+                    input.select();
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

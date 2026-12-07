@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scanner - Yayasan Sabah 60 Tahun</title>
+    <script src="js/guard.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        :root { color-scheme: dark; }
+        html[data-theme="light"] {
+            --bg: #f4f6fb; --panel-bg: #ffffff; --panel-border: #d7dce6; --text: #1f2937; --text-muted: #4b5563;
+        }
+        body { background: #0b0f2a; color: var(--text); }
+        html[data-theme="light"] body { background: var(--bg); }
+        .wrap { max-width: 1100px; margin: 0 auto; padding: 60px 18px 40px; }
+        .header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+        .header h1 { font-size: 1.9rem; margin: 0; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+        .stat { background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 12px; padding: 14px; }
+        .stat .k { color: var(--text-muted); font-size: 0.9rem; }
+        .stat .v { font-size: 2rem; font-weight: 700; }
+        .panel-s { background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 14px; padding: 20px; margin-bottom: 18px; color: var(--text); }
+        html[data-theme="light"] .panel-s { background: var(--panel-bg); }
+        .panel-s .muted { color: var(--text-muted); }
+        .scanners { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+        .scanners label { display: block; font-weight: 700; margin-bottom: 6px; }
+        .scanners .field { background: rgba(0,0,0,0.25); color: var(--text); }
+        html[data-theme="light"] .scanners .field { background: #fff; border-color: #aab; color: #111; }
+        .msg { margin-top: 12px; padding: 10px 14px; border-radius: 10px; display: none; font-weight: 600; }
+        .msg.show { display: block; }
+        .msg.ok { background: rgba(34,197,94,0.18); color: #bbf7d0; border: 1px solid rgba(34,197,94,0.4); }
+        .msg.dup { background: rgba(245,158,11,0.18); color: #fde68a; border: 1px solid rgba(245,158,11,0.45); }
+        .msg.err { background: rgba(239,68,68,0.18); color: #fecaca; border: 1px solid rgba(239,68,68,0.45); }
+        html[data-theme="light"] .msg.ok { color: #14532d; }
+        html[data-theme="light"] .msg.dup { color: #78350f; }
+        html[data-theme="light"] .msg.err { color: #7f1d1d; }
+        .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+        .tile {
+            background: rgba(255,255,255,0.06); border: 1px solid var(--panel-border); border-radius: 10px;
+            padding: 14px 10px; text-align: center; font-weight: 700; font-size: 1.25rem; overflow-wrap: anywhere;
+        }
+        .tile.won { border-color: #f59e0b; color: #fde68a; }
+        .tile small { display: block; font-weight: 400; font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+        .search { display: flex; gap: 8px; flex-wrap: wrap; }
+        .search .field { flex: 1; min-width: 200px; background: rgba(0,0,0,0.25); color: var(--text); }
+        html[data-theme="light"] .search .field { background: #fff; color: #111; }
+        .empty { color: var(--text-muted); font-style: italic; margin-top: 10px; }
+        .how ol { margin: 8px 0 0; padding-left: 20px; color: var(--text-muted); }
+    </style>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <a href="index.html" class="back-link"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Home</a>
+
+    <main id="main" class="wrap">
+        <div class="header">
+            <h1>QR Scanner</h1>
+            <button class="btn btn-ghost" id="themeBtn" type="button" aria-label="Switch light or dark mode"><i class="fas fa-circle-half-stroke" aria-hidden="true"></i> Light / Dark</button>
+        </div>
+
+        <section class="stats" aria-label="Scan totals">
+            <div class="stat"><div class="k">Total scanned</div><div class="v" id="totalCount">0</div></div>
+            <div class="stat"><div class="k">Still in the draw</div><div class="v" id="poolCount">0</div></div>
+            <div class="stat"><div class="k">Duplicates blocked (this screen)</div><div class="v" id="dupCount">0</div></div>
+        </section>
+
+        <section class="panel-s" aria-labelledby="scanTitle">
+            <h2 id="scanTitle" style="font-size:1.3rem; margin:0;">Scanner Inputs</h2>
+            <p class="muted" style="margin:6px 0 0;">Use <strong>one field per scanner</strong> so two tickets scanned at the same time never mix. Each scanner types into its own field and presses Enter.</p>
+
+            <div class="scanners">
+                <form class="scan-form" data-scanner="1"><label for="qr1">Scanner 1</label><input id="qr1" class="field" autocomplete="off" inputmode="numeric" placeholder="Scan here"></form>
+                <form class="scan-form" data-scanner="2"><label for="qr2">Scanner 2</label><input id="qr2" class="field" autocomplete="off" inputmode="numeric" placeholder="Scan here"></form>
+                <form class="scan-form" data-scanner="3"><label for="qr3">Scanner 3</label><input id="qr3" class="field" autocomplete="off" inputmode="numeric" placeholder="Scan here"></form>
+                <form class="scan-form" data-scanner="4"><label for="qr4">Scanner 4</label><input id="qr4" class="field" autocomplete="off" inputmode="numeric" placeholder="Scan here"></form>
+            </div>
+
+            <div class="msg" id="msg" role="status" aria-live="assertive"></div>
+        </section>
+
+        <section class="panel-s" aria-labelledby="listTitle">
+            <div class="header" style="margin-bottom:8px;">
+                <h2 id="listTitle" style="font-size:1.3rem; margin:0;">All Scanned Tickets</h2>
+                <span class="muted" id="listCount"></span>
+            </div>
+            <div class="search">
+                <input type="search" class="field" id="searchInput" placeholder="Search ticket numbers…" aria-label="Search scanned tickets">
+            </div>
+            <div class="tiles" id="tiles"></div>
+            <p class="empty" id="emptyNote" hidden>No tickets scanned yet.</p>
+        </section>
+
+        <section class="panel-s how" aria-labelledby="howTitle">
+            <h3 id="howTitle" style="font-size:1.1rem; margin:0;">How to use</h3>
+            <ol>
+                <li>Give each scanner its own field.</li>
+                <li>Scan the QR code. The field fills in and submits itself.</li>
+                <li>Duplicates are blocked, including tickets that were already drawn as winners.</li>
+                <li>Every device sees new scans in real time.</li>
+            </ol>
+        </section>
+    </main>
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="js/firebase-config.js"></script>
+    <script src="js/common.js"></script>
+    <script>
+        const { ref, readState, cleanName, toArray, uniq } = MAKYS;
+
+        let pool = [];     // scanned and still in the draw
+        let drawn = [];    // scanned and already drawn as winners
+        let dupCount = 0;
+        const msg = document.getElementById('msg');
+        let msgTimer = null;
+
+        // ---------- Theme ----------
+        const themeKey = 'makys.theme';
+        function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); }
+        const savedTheme = localStorage.getItem(themeKey);
+        applyTheme(savedTheme || 'dark');
+        document.getElementById('themeBtn').addEventListener('click', () => {
+            const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            applyTheme(next);
+            localStorage.setItem(themeKey, next);
+        });
+
+        MAKYS.watchConnection();
+
+        // ---------- Live list ----------
+        ref().on('value', (snap) => {
+            const state = readState(snap.val());
+            pool = state.pool;
+            drawn = state.drawn;
+            renderList();
+        });
+
+        function showMsg(text, kind) {
+            msg.textContent = text;
+            msg.className = 'msg show ' + kind;
+            clearTimeout(msgTimer);
+            msgTimer = setTimeout(() => { msg.className = 'msg'; }, 4000);
+        }
+
+        // ---------- Scanning ----------
+        // Each scanner form submits on Enter. The check and the add happen in ONE transaction,
+        // so two scanners at the same moment can't drop or duplicate a ticket.
+        document.querySelectorAll('.scan-form').forEach((form) => {
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const input = form.querySelector('input');
+                const code = input.value.trim();
+                input.value = '';
+                input.focus();
+                if (!code) {
+                    showMsg('Scan a QR code first.', 'err');
+                    return;
+                }
+                await addTicket(code, form.dataset.scanner);
+            });
+        });
+
+        async function addTicket(code, scannerNo) {
+            const key = code.toLowerCase();
+            let outcome = null; // 'added' | 'pool' | 'drawn'
+            try {
+                const result = await ref().transaction((data) => {
+                    data = data || {};
+                    const items = toArray(data.items).map(cleanName).filter(Boolean);
+                    const won = toArray(data.drawnItems).map(cleanName).filter(Boolean);
+                    // Duplicates return the data unchanged (a successful no-op write).
+                    // Returning nothing would abort the transaction and look like an error.
+                    if (items.some(x => x.toLowerCase() === key)) { outcome = 'pool'; return data; }
+                    if (won.some(x => x.toLowerCase() === key)) { outcome = 'drawn'; return data; }
+                    outcome = 'added';
+                    return { ...data, items: [...items, code] };
+                });
+                if (!result.committed) {
+                    showMsg("Couldn't add that ticket. Try scanning again.", 'err');
+                    return;
+                }
+            } catch (err) {
+                console.error(err);
+                showMsg('Error adding ticket: ' + err.message, 'err');
+                return;
+            }
+
+            if (outcome === 'added') {
+                showMsg(`Scanner ${scannerNo}: ${code} added.`, 'ok');
+            } else {
+                dupCount++;
+                document.getElementById('dupCount').textContent = dupCount;
+                showMsg(outcome === 'drawn'
+                    ? `${code} was already drawn as a winner. Not added again.`
+                    : `${code} was already scanned. Not added again.`, 'dup');
+            }
+        }
+
+        // ---------- Rendering ----------
+        const tilesEl = document.getElementById('tiles');
+        const searchEl = document.getElementById('searchInput');
+        searchEl.addEventListener('input', renderList);
+
+        function renderList() {
+            const q = searchEl.value.trim().toLowerCase();
+            const matchPool = pool.filter(x => !q || x.toLowerCase().includes(q)).slice().reverse();
+            const matchDrawn = drawn.filter(x => !q || x.toLowerCase().includes(q));
+
+            tilesEl.innerHTML = '';
+            matchPool.forEach(x => tilesEl.appendChild(tile(x, false)));
+            matchDrawn.forEach(x => tilesEl.appendChild(tile(x, true)));
+
+            const total = pool.length + drawn.length;
+            document.getElementById('totalCount').textContent = total;
+            document.getElementById('poolCount').textContent = pool.length;
+            document.getElementById('listCount').textContent = `${matchPool.length + matchDrawn.length} shown`;
+            document.getElementById('emptyNote').hidden = total > 0;
+        }
+
+        function tile(text, won) {
+            const d = document.createElement('div');
+            d.className = 'tile' + (won ? ' won' : '');
+            d.textContent = text;
+            if (won) {
+                const s = document.createElement('small');
+                s.textContent = 'Winner';
+                d.appendChild(s);
+            }
+            return d;
+        }
+    </script>
+</body>
+</html>

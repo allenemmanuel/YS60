@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#030637">
+    <title>Check My Lucky Number - Yayasan Sabah 60 Tahun</title>
+    <script src="js/guard.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        body { padding: 20px; }
+        .wrap { max-width: 520px; margin: 0 auto; padding: 56px 0 30px; }
+        .wrap h1 { font-size: clamp(1.5rem, 5vw, 2rem); text-align: center; }
+        .subtitle { color: var(--text-muted); text-align: center; margin: 0 0 24px; }
+        .card-panel {
+            background: linear-gradient(145deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+            border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 28px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.35);
+        }
+        .card-panel .field { font-size: 1.2rem; font-weight: 500; padding: 14px 16px; }
+        .check-btn { width: 100%; margin: 16px 0 0; padding: 14px; font-size: 1.1rem; }
+        .loading-msg { color: var(--text-muted); text-align: center; margin: 14px 0 0; min-height: 1.4em; }
+        .result { margin-top: 22px; padding: 22px; border-radius: 16px; text-align: center; display: none; }
+        .result.show { display: block; }
+        .result.win { background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.4); }
+        .result.nowin { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); }
+        .result .icon { font-size: 3rem; display: block; margin-bottom: 10px; }
+        .result.win .icon { color: var(--green); }
+        .result .title { font-size: 1.2rem; font-weight: 700; margin-bottom: 8px; }
+        .result .prize { color: var(--accent); font-weight: 700; font-size: 1.1rem; word-break: break-word; }
+        .result .prize-num { color: var(--text-muted); font-size: 0.9rem; margin-top: 4px; }
+        .claim { margin-top: 14px; padding: 12px; border-radius: 12px; border: 2px solid var(--accent); background: rgba(201,162,39,0.18); }
+        .claim .c1 { color: var(--text-muted); font-size: 0.95rem; }
+        .claim .c2 { color: var(--accent); font-weight: 700; font-size: 1.3rem; }
+    </style>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <a href="index.html" class="back-link"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Home</a>
+
+    <main id="main" class="wrap">
+        <header>
+            <h1>Check My Lucky Number</h1>
+            <p class="subtitle">Enter your ticket number to see if you won a prize.</p>
+        </header>
+
+        <section class="card-panel" aria-labelledby="formLabel">
+            <label id="formLabel" class="field-label" for="luckyNumber">Your lucky number / ticket number</label>
+            <input type="text" class="field" id="luckyNumber" placeholder="e.g. 1023" autocomplete="off" inputmode="numeric">
+            <button class="btn check-btn" id="checkBtn" type="button">Check</button>
+
+            <p class="loading-msg" id="loadingMsg" role="status">Loading draw results…</p>
+
+            <div class="result" id="resultBox" role="status" aria-live="polite">
+                <span class="icon" id="resultIcon" aria-hidden="true"></span>
+                <div class="title" id="resultTitle"></div>
+                <div class="prize" id="resultPrize"></div>
+                <div class="prize-num" id="resultPrizeNum"></div>
+                <div class="claim" id="resultClaim" hidden>
+                    <div class="c1">Claim your prize at</div>
+                    <div class="c2" id="resultClaimNum"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="js/firebase-config.js"></script>
+    <script src="js/common.js"></script>
+    <script>
+        const { ref, readState, toast } = MAKYS;
+        const loadingEl = document.getElementById('loadingMsg');
+        const boxEl = document.getElementById('resultBox');
+        let prizes = [];
+        let winners = [];   // flattened winners in draw order, index = prize index
+        let loaded = false;
+
+        MAKYS.watchConnection();
+
+        // Live listener, so results appear as soon as the draw updates them
+        ref().on('value', (snap) => {
+            const state = readState(snap.val());
+            prizes = state.prizes;
+            winners = MAKYS.flattenWinners(state.history);
+            loaded = true;
+            loadingEl.hidden = true;
+        }, () => {
+            loadingEl.textContent = 'Could not load draw results. Try again later.';
+            loadingEl.hidden = false;
+        });
+
+        function counterFor(prizeNum) {
+            const range = MAKYS.COUNTER_RANGES.find(r => prizeNum >= r.from && prizeNum <= r.to);
+            return range ? range.counter : null;
+        }
+
+        function showResult(won, index) {
+            boxEl.classList.remove('win', 'nowin');
+            const prizeEl = document.getElementById('resultPrize');
+            const numEl = document.getElementById('resultPrizeNum');
+            const claimEl = document.getElementById('resultClaim');
+            prizeEl.textContent = '';
+            numEl.textContent = '';
+            claimEl.hidden = true;
+
+            if (won) {
+                const prizeNum = index + 1;
+                boxEl.classList.add('win');
+                document.getElementById('resultIcon').innerHTML = '<i class="fas fa-trophy"></i>';
+                document.getElementById('resultTitle').textContent = 'Congratulations! You won!';
+                prizeEl.textContent = prizes[index] || ('Prize #' + prizeNum);
+                numEl.textContent = 'Prize #' + prizeNum;
+                const counter = counterFor(prizeNum);
+                if (counter !== null) {
+                    document.getElementById('resultClaimNum').textContent = 'Counter #' + counter;
+                    claimEl.hidden = false;
+                }
+            } else {
+                boxEl.classList.add('nowin');
+                document.getElementById('resultIcon').textContent = '😢';
+                document.getElementById('resultTitle').innerHTML = 'Sorry<br>Try Again Next Year';
+            }
+            boxEl.classList.add('show');
+        }
+
+        function check() {
+            const value = document.getElementById('luckyNumber').value.trim().toLowerCase();
+            if (!value) {
+                toast('Please type your ticket number.', 'error');
+                return;
+            }
+            if (!loaded) {
+                toast('Results are still loading. Try again in a moment.', 'info');
+                return;
+            }
+            const index = winners.findIndex(w => w.toLowerCase() === value);
+            showResult(index >= 0, index);
+        }
+
+        document.getElementById('checkBtn').addEventListener('click', check);
+        document.getElementById('luckyNumber').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); check(); }
+        });
+    </script>
+</body>
+</html>

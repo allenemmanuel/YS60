@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prize Configuration - Yayasan Sabah 60 Tahun</title>
+    <script src="js/guard.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        body { background: #1a1a2e; }
+        .config-wrap { max-width: 1200px; margin: 0 auto; padding: 56px 20px 40px; }
+        .config-wrap h1 { font-size: 2rem; }
+        .muted { color: var(--text-muted); }
+        .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+        .row label { color: #aaa; min-width: 220px; }
+        .row .field { width: 110px; }
+        .panel { background: #2d2d44; }
+        .prize-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 16px; }
+        .prize-item { display: flex; align-items: center; gap: 8px; }
+        .prize-item label { min-width: 40px; color: #aaa; font-size: 0.9rem; text-align: right; }
+        .prize-item .field { padding: 8px 10px; font-size: 0.95rem; background: #1a1a2e; }
+        .status { margin-left: 8px; font-size: 0.95rem; color: var(--accent); min-height: 1.2em; }
+        .toolbar { position: sticky; top: 0; z-index: 20; background: #1a1a2e; padding: 10px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .toolbar .btn { margin: 0; }
+    </style>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <a href="index.html" class="back-link"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Home</a>
+
+    <main id="main" class="config-wrap">
+        <h1>Prize Configuration</h1>
+        <p class="muted">Edit prize names for the Prize Display (slots 1–300). Remember to click <strong>Save</strong>.</p>
+
+        <section class="panel" aria-labelledby="displayTitle">
+            <h2 id="displayTitle" style="font-size:1.3rem;">Display Settings</h2>
+            <div class="row" style="margin-top:12px;">
+                <label for="winnerFontSize">Winner font size (px, 12–72)</label>
+                <input type="number" class="field" id="winnerFontSize" min="12" max="72" value="32">
+            </div>
+            <div class="row" style="margin-top:12px;">
+                <label for="prizeNameFontSize">Prize name font size (px, 8–48)</label>
+                <input type="number" class="field" id="prizeNameFontSize" min="8" max="48" value="14">
+            </div>
+        </section>
+
+        <section class="panel" aria-labelledby="importTitle">
+            <h2 id="importTitle" style="font-size:1.3rem;">Import Prize List</h2>
+            <p class="muted" style="margin-top:0;">Paste your list, one prize per line (for example, copied from Excel). The first 300 lines fill slots 1–300.</p>
+            <textarea class="field" id="importText" rows="7" placeholder="Panasonic SR-Y1BG Rice Cooker [1.8L]&#10;PHISON PCF-6081 6&quot; CIRCULATION STAND FAN"></textarea>
+            <button class="btn btn-info" id="importBtn" type="button" style="margin-top:10px;"><i class="fas fa-file-import" aria-hidden="true"></i> Fill slots from list</button>
+        </section>
+
+        <div class="toolbar">
+            <button class="btn btn-secondary" id="defaultsBtn" type="button"><i class="fas fa-download" aria-hidden="true"></i> Load Default Names</button>
+            <button class="btn" id="saveBtn" type="button"><i class="fas fa-save" aria-hidden="true"></i> Save</button>
+            <span class="status" id="status" role="status" aria-live="polite"></span>
+        </div>
+
+        <div class="prize-grid" id="prizeGrid"></div>
+    </main>
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="js/firebase-config.js"></script>
+    <script src="data/default-prizes.js"></script>
+    <script src="js/common.js"></script>
+    <script>
+        const { ref, toast, clamp } = MAKYS;
+        const D = MAKYS.DEFAULTS;
+        const statusEl = document.getElementById('status');
+        const winnerEl = document.getElementById('winnerFontSize');
+        const prizeSizeEl = document.getElementById('prizeNameFontSize');
+        const N = MAKYS.TOTAL_SLOTS;
+
+        const inputs = [];
+        const grid = document.getElementById('prizeGrid');
+        for (let i = 0; i < N; i++) {
+            const wrap = document.createElement('div');
+            wrap.className = 'prize-item';
+            const id = 'prize-' + i;
+            wrap.innerHTML = `<label for="${id}">${i + 1}.</label><input type="text" class="field" id="${id}" placeholder="Prize ${i + 1}">`;
+            grid.appendChild(wrap);
+            inputs.push(wrap.querySelector('input'));
+        }
+
+        let dirty = false;
+        function markDirty(isDirty) {
+            dirty = isDirty;
+            statusEl.textContent = isDirty ? 'Unsaved changes' : '';
+        }
+        inputs.forEach(inp => inp.addEventListener('input', () => markDirty(true)));
+        [winnerEl, prizeSizeEl].forEach(el => el.addEventListener('input', () => markDirty(true)));
+
+        MAKYS.watchConnection();
+
+        // Live updates from other devices. Don't overwrite a box someone is typing in.
+        ref('prizes').on('value', (snap) => {
+            if (dirty) return; // keep unsaved edits safe
+            const prizes = MAKYS.toArray(snap.val());
+            inputs.forEach((inp, i) => {
+                if (document.activeElement !== inp) inp.value = prizes[i] || '';
+            });
+        });
+
+        ref('displaySettings').on('value', (snap) => {
+            if (dirty) return;
+            const s = snap.val() || {};
+            if (s.winnerFontSize != null) winnerEl.value = s.winnerFontSize;
+            if (s.prizeNameFontSize != null) prizeSizeEl.value = s.prizeNameFontSize;
+        });
+
+        document.getElementById('defaultsBtn').addEventListener('click', () => {
+            const defaults = window.MAKYS_DEFAULT_PRIZES || [];
+            inputs.forEach((inp, i) => { inp.value = defaults[i] || ''; });
+            markDirty(true);
+            toast(`Loaded ${Math.min(defaults.length, N)} default names. Click Save to keep them.`, 'info');
+        });
+
+        document.getElementById('importBtn').addEventListener('click', () => {
+            const lines = document.getElementById('importText').value
+                .split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const count = Math.min(lines.length, N);
+            inputs.forEach((inp, i) => { inp.value = i < count ? lines[i] : ''; });
+            markDirty(true);
+            toast(`Filled ${count} prize(s) into slots 1–${count}. Click Save to keep them.`, 'info');
+        });
+
+        document.getElementById('saveBtn').addEventListener('click', async () => {
+            const prizes = inputs.map(inp => inp.value.trim());
+            const settings = {
+                winnerFontSize: clamp(winnerEl.value, 12, 72, D.winnerFontSize),
+                prizeNameFontSize: clamp(prizeSizeEl.value, 8, 48, D.prizeNameFontSize)
+            };
+            statusEl.textContent = 'Saving…';
+            try {
+                await ref('prizes').set(prizes);
+                await ref('displaySettings').update(settings);
+                markDirty(false);
+                statusEl.textContent = 'Saved.';
+                toast('Prize list saved. The display will update.', 'success');
+            } catch (err) {
+                statusEl.textContent = '';
+                toast("Couldn't save: " + err.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>
